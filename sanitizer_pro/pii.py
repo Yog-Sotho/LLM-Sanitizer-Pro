@@ -623,20 +623,30 @@ def redact_pii(
         mask=mask, pseudo_registry=pseudo_registry, counters=counters)
 
 _CONTROL_RE = re.compile(r'[\x00-\x08\x0B-\x1F\x7F-\x9F]')  # keeps \t (0x09) and \n (0x0A)
+_CODE_CONTROL_RE = re.compile(r'[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]')
 _HSPACE_RE = re.compile(r'[ \t]{2,}|\t')  # single spaces are already final
 _NEWLINE_SPACE_RE = re.compile(r' ?\n ?')
 _BLANK_LINES_RE = re.compile(r'\n{3,}')
 
 
-def clean_text(text: str, remove_html: bool = True) -> str:
-    """Normalize unicode, strip HTML, and tidy whitespace.
+def clean_text(
+    text: str, remove_html: bool = True, preserve_structure: bool = False
+) -> str:
+    """Clean text, optionally leaving code layout alone.
 
     Newlines are preserved (they carry structure in code/markdown training
     data); only control characters, horizontal whitespace runs, and excessive
-    blank lines are collapsed.
+    blank lines are collapsed by default. ``preserve_structure`` also skips
+    Unicode compatibility normalization and leaves indentation, horizontal
+    spacing, and blank lines alone for source samples.
     """
     if not isinstance(text, str):
         return text
+    if preserve_structure:
+        if remove_html:
+            text = strip_html(text)
+        text = text.replace('\r\n', '\n').replace('\r', '\n')
+        return _CODE_CONTROL_RE.sub(' ', text)
     text = unicodedata.normalize('NFKC', text)
     if remove_html:
         text = strip_html(text)

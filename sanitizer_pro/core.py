@@ -15,6 +15,7 @@ from sanitizer_pro.utils import FilterReason, _MAX_DEPTH_DEFAULT
 from sanitizer_pro.pii import clean_text, redact_pii, PseudoRegistry
 from sanitizer_pro.secrets import redact_secrets as _redact_secrets_fn
 from sanitizer_pro.quality import extract_text_for_quality, _check_quality_reason, detect_language, is_code_heuristic, contains_profanity, words_of
+from sanitizer_config_fix import should_preserve_structure
 
 __all__ = ['FieldOps', 'RecordTransformer', 'TokenTruncator', 'Transformed', 'format_chatml',
            'format_instruct', 'get_record_hash', 'make_report_redactor', 'sanitize_record']
@@ -50,6 +51,7 @@ def _sanitize_value(
     v: Any, *, remove_html: bool, remove_pii: bool, pii_mask: bool,
     extra_pii: Optional[List[PiiPattern]], pseudo_registry: Optional[PseudoRegistry],
     field_pii_only: bool, field_no_clean: bool, max_depth: int,
+    preserve_structure: bool = False,
     truncator: Optional[TokenTruncator], ner_redactor: Optional[Any] = None,
     pii_counters: Optional[Dict[str, int]] = None, redact_secrets: bool = False,
     _depth: int = 0
@@ -66,7 +68,7 @@ def _sanitize_value(
                 if ner_redactor: v = ner_redactor.redact(v, mask=pii_mask, pseudo_registry=pseudo_registry, counters=pii_counters)
                 v = redact_pii(v, mask=pii_mask, extra_patterns=extra_pii, pseudo_registry=pseudo_registry, counters=pii_counters)
             return v
-        cleaned = clean_text(v, remove_html)
+        cleaned = clean_text(v, remove_html, preserve_structure=preserve_structure)
         if redact_secrets:
             cleaned = _redact_secrets_fn(cleaned, mask=pii_mask, pseudo_registry=pseudo_registry, counters=pii_counters)
         if remove_pii:
@@ -80,7 +82,8 @@ def _sanitize_value(
     recurse = functools.partial(
         _sanitize_value, remove_html=remove_html, remove_pii=remove_pii, pii_mask=pii_mask,
         extra_pii=extra_pii, pseudo_registry=pseudo_registry, field_pii_only=field_pii_only,
-        field_no_clean=field_no_clean, max_depth=max_depth, truncator=truncator,
+        field_no_clean=field_no_clean, max_depth=max_depth,
+        preserve_structure=preserve_structure, truncator=truncator,
         ner_redactor=ner_redactor, pii_counters=pii_counters, redact_secrets=redact_secrets,
         _depth=_depth + 1)
     if isinstance(v, dict): return {k: recurse(val) for k, val in v.items()}
@@ -141,6 +144,7 @@ def sanitize_record(
         return Transformed(None, FilterReason.QUALITY, '', None)
     c = config
 
+    preserve_structure = should_preserve_structure(record, c.preserve_structure)
     renames, drops, pii_only, no_clean = c.field_ops if c.field_ops else ({}, set(), set(), set())
     if drops: record = {k: v for k, v in record.items() if k not in drops}
     if renames: record = {renames.get(k, k): v for k, v in record.items()}
@@ -150,7 +154,9 @@ def sanitize_record(
             val, remove_html=c.clean_html, remove_pii=c.remove_pii, pii_mask=c.pii_mask,
             extra_pii=c.extra_pii_patterns, pseudo_registry=pseudo_registry,
             field_pii_only=(fname in pii_only), field_no_clean=(fname in no_clean),
-            max_depth=c.max_depth, truncator=truncator,
+            max_depth=c.max_depth,
+            preserve_structure=preserve_structure,
+            truncator=truncator,
             ner_redactor=ner_redactor, pii_counters=pii_counters,
             redact_secrets=c.redact_secrets
         ) for fname, val in record.items()
