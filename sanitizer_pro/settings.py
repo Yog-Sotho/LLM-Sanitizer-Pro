@@ -28,6 +28,7 @@ class SanitizerConfig:
 
     # Cleaning & PII
     clean_html: bool = False
+    preserve_structure: bool = False
     remove_pii: bool = False
     pii_mask: bool = False
     pii_pseudonymize: bool = False

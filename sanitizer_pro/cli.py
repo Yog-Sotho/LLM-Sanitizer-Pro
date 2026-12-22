@@ -267,6 +267,9 @@ def build_parser() -> argparse.ArgumentParser:
                          '--pii-mask / --pii-pseudonymize.')
     fg.add_argument('--clean-html', action='store_true',
                    help='Strip HTML markup from strings that look like HTML.')
+    fg.add_argument('--preserve-structure', action='store_true',
+                    help='Keep indentation and whitespace in code samples; also enabled for '
+                         'records whose type is code, source_code, assembly, asm, or disassembly.')
     fg.add_argument('--paragraph-mode', action='store_true',
                    help='For .txt input: one record per blank-line-separated paragraph, not per line.')
     fg.add_argument('--txt-fallback-field', default=None, metavar='FIELD',

@@ -83,6 +83,20 @@ class TestSanitizeRecord:
             make_args(reject_code=True))[:4]
         assert out is None and reason == FilterReason.CODE
 
+    def test_code_record_keeps_indentation_and_blank_lines(self):
+        source = "def main():\n    run()\n\n    return\n"
+        out, reason, _, _ = sanitize_record(
+            {"type": "source_code", "text": source}, make_args())[:4]
+        assert reason is None
+        assert out["text"] == source
+
+    def test_preserve_structure_config_keeps_horizontal_spacing(self):
+        source = "value  =\t1"
+        out, reason, _, _ = sanitize_record(
+            {"text": source}, make_args(preserve_structure=True))[:4]
+        assert reason is None
+        assert out["text"] == source
+
 
 class TestFormatting:
     def test_chatml_full(self):

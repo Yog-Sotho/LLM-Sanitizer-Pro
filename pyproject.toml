@@ -79,6 +79,9 @@ dev = [
 [project.scripts]
 sanitize = "sanitizer_pro.cli:main"
 
+[tool.setuptools]
+py-modules = ["sanitizer_config_fix"]
+
 [tool.setuptools.packages.find]
 include = ["sanitizer_pro*"]
 
